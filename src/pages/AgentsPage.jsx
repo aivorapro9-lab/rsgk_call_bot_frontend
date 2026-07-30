@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react'
+import { createAgent, deleteAgent, fetchAgents, fetchAvailableDids, updateAgent } from '../api'
+
+const emptyForm = { name: '', system_prompt: '', greeting: '', did: '' }
+
+export default function AgentsPage() {
+  const [agents, setAgents] = useState([])
+  const [availableDids, setAvailableDids] = useState([])
+  const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState(null)
+  const [form, setForm] = useState(emptyForm)
+  const [error, setError] = useState('')
+
+  const load = () => {
+    fetchAgents().then(setAgents).catch((e) => setError(e.message))
+  }
+
+  useEffect(load, [])
+
+  const openCreate = () => {
+    setEditingId(null)
+    setForm(emptyForm)
+    fetchAvailableDids().then(setAvailableDids).catch((e) => setError(e.message))
+    setShowForm(true)
+  }
+
+  const openEdit = (agent) => {
+    setEditingId(agent.id)
+    setForm({
+      name: agent.name,
+      system_prompt: agent.system_prompt,
+      greeting: agent.greeting,
+      did: agent.did,
+    })
+    fetchAvailableDids(agent.id).then((dids) => setAvailableDids([agent.did, ...dids])).catch((e) => setError(e.message))
+    setShowForm(true)
+  }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setError('')
+    try {
+      if (editingId) {
+        await updateAgent(editingId, form)
+      } else {
+        await createAgent(form)
+      }
+      setShowForm(false)
+      load()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const remove = async (id) => {
+    if (!confirm('Delete this agent? Its DID will become available again.')) return
+    await deleteAgent(id)
+    load()
+  }
+
+  return (
+    <div className="page">
+      <div className="page-header">
+        <h1>Agents</h1>
+        <button onClick={openCreate}>+ Create Agent</button>
+      </div>
+      {error && <p className="error">{error}</p>}
+
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>DID</th>
+            <th>Greeting</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {agents.map((a) => (
+            <tr key={a.id}>
+              <td>{a.name}</td>
+              <td>{a.did}</td>
+              <td className="truncate">{a.greeting}</td>
+              <td>
+                <button onClick={() => openEdit(a)}>Edit</button>
+                <button onClick={() => remove(a.id)} className="danger">Delete</button>
+              </td>
+            </tr>
+          ))}
+          {agents.length === 0 && (
+            <tr><td colSpan={4}>No agents yet — create one to link a phone number.</td></tr>
+          )}
+        </tbody>
+      </table>
+
+      {showForm && (
+        <div className="modal-backdrop" onClick={() => setShowForm(false)}>
+          <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+            <h2>{editingId ? 'Edit Agent' : 'Create Agent'}</h2>
+
+            <label>
+              Agent Name
+              <input
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </label>
+
+            <label>
+              Phone Number (DID)
+              <select
+                required
+                value={form.did}
+                onChange={(e) => setForm({ ...form, did: e.target.value })}
+              >
+                <option value="" disabled>Select a number</option>
+                {availableDids.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Greeting (first thing the agent says)
+              <input
+                required
+                value={form.greeting}
+                onChange={(e) => setForm({ ...form, greeting: e.target.value })}
+              />
+            </label>
+
+            <label>
+              System Prompt
+              <textarea
+                required
+                rows={10}
+                value={form.system_prompt}
+                onChange={(e) => setForm({ ...form, system_prompt: e.target.value })}
+              />
+            </label>
+
+            <div className="modal-actions">
+              <button type="button" onClick={() => setShowForm(false)}>Cancel</button>
+              <button type="submit">{editingId ? 'Save' : 'Create'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  )
+}
