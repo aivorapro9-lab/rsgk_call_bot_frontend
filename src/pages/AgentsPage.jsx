@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
 import { createAgent, deleteAgent, fetchAgents, fetchAvailableDids, updateAgent } from '../api'
 
-const emptyForm = { name: '', system_prompt: '', greeting: '', did: '' }
+const LANGUAGES = [
+  { value: 'en-IN', label: 'English' },
+  { value: 'te-IN', label: 'Telugu' },
+  { value: 'hi-IN', label: 'Hindi' },
+  { value: 'dynamic', label: 'Dynamic — auto-detect', tag: 'less accurate' },
+]
+
+const languageLabel = (value) =>
+  LANGUAGES.find((l) => l.value === value)?.label || value
+
+const emptyForm = { name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN' }
 
 export default function AgentsPage() {
   const [agents, setAgents] = useState([])
@@ -31,6 +41,7 @@ export default function AgentsPage() {
       system_prompt: agent.system_prompt,
       greeting: agent.greeting,
       did: agent.did,
+      language: agent.language || 'en-IN',
     })
     fetchAvailableDids(agent.id).then((dids) => setAvailableDids([agent.did, ...dids])).catch((e) => setError(e.message))
     setShowForm(true)
@@ -71,6 +82,7 @@ export default function AgentsPage() {
           <tr>
             <th>Name</th>
             <th>DID</th>
+            <th>Language</th>
             <th>Greeting</th>
             <th></th>
           </tr>
@@ -80,6 +92,7 @@ export default function AgentsPage() {
             <tr key={a.id}>
               <td>{a.name}</td>
               <td>{a.did}</td>
+              <td>{languageLabel(a.language)}</td>
               <td className="truncate">{a.greeting}</td>
               <td>
                 <button onClick={() => openEdit(a)}>Edit</button>
@@ -88,7 +101,7 @@ export default function AgentsPage() {
             </tr>
           ))}
           {agents.length === 0 && (
-            <tr><td colSpan={4}>No agents yet — create one to link a phone number.</td></tr>
+            <tr><td colSpan={5}>No agents yet — create one to link a phone number.</td></tr>
           )}
         </tbody>
       </table>
@@ -117,6 +130,21 @@ export default function AgentsPage() {
                 <option value="" disabled>Select a number</option>
                 {availableDids.map((d) => (
                   <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Language
+              <select
+                required
+                value={form.language}
+                onChange={(e) => setForm({ ...form, language: e.target.value })}
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.value} value={l.value}>
+                    {l.label}{l.tag ? ` (${l.tag})` : ''}
+                  </option>
                 ))}
               </select>
             </label>
