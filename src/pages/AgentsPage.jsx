@@ -8,10 +8,20 @@ const LANGUAGES = [
   { value: 'dynamic', label: 'Dynamic — auto-detect', tag: 'less accurate' },
 ]
 
+const VOICES = [
+  { value: 'shubh', label: 'Male' },
+  { value: 'simran', label: 'Female' },
+]
+
 const languageLabel = (value) =>
   LANGUAGES.find((l) => l.value === value)?.label || value
 
-const emptyForm = { name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN' }
+const voiceLabel = (value) =>
+  VOICES.find((v) => v.value === value)?.label || value
+
+const emptyForm = {
+  name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN', voice: 'shubh',
+}
 
 export default function AgentsPage() {
   const [agents, setAgents] = useState([])
@@ -42,6 +52,7 @@ export default function AgentsPage() {
       greeting: agent.greeting,
       did: agent.did,
       language: agent.language || 'en-IN',
+      voice: agent.voice || 'shubh',
     })
     fetchAvailableDids(agent.id).then((dids) => setAvailableDids([agent.did, ...dids])).catch((e) => setError(e.message))
     setShowForm(true)
@@ -83,6 +94,7 @@ export default function AgentsPage() {
             <th>Name</th>
             <th>DID</th>
             <th>Language</th>
+            <th>Voice</th>
             <th>Greeting</th>
             <th></th>
           </tr>
@@ -93,6 +105,7 @@ export default function AgentsPage() {
               <td>{a.name}</td>
               <td>{a.did}</td>
               <td>{languageLabel(a.language)}</td>
+              <td>{voiceLabel(a.voice)}</td>
               <td className="truncate">{a.greeting}</td>
               <td>
                 <button onClick={() => openEdit(a)}>Edit</button>
@@ -101,7 +114,7 @@ export default function AgentsPage() {
             </tr>
           ))}
           {agents.length === 0 && (
-            <tr><td colSpan={5}>No agents yet — create one to link a phone number.</td></tr>
+            <tr><td colSpan={6}>No agents yet — create one to link a phone number.</td></tr>
           )}
         </tbody>
       </table>
@@ -145,6 +158,19 @@ export default function AgentsPage() {
                   <option key={l.value} value={l.value}>
                     {l.label}{l.tag ? ` (${l.tag})` : ''}
                   </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Voice
+              <select
+                required
+                value={form.voice}
+                onChange={(e) => setForm({ ...form, voice: e.target.value })}
+              >
+                {VOICES.map((v) => (
+                  <option key={v.value} value={v.value}>{v.label}</option>
                 ))}
               </select>
             </label>
