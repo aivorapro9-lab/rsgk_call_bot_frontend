@@ -132,9 +132,14 @@ export default function AgentsPage() {
 
             <label>
               System Prompt
+              <span className="field-hint">
+                Describe who this agent is and what it should do. Voice rules — short replies,
+                no markdown or emojis, language handling — are applied automatically to every agent.
+              </span>
               <textarea
                 required
                 rows={10}
+                placeholder={"You are Priya, a front desk assistant at Skanda Dental Clinic.\n\nYour job is to book appointments and answer questions about timings and location.\n\nCLINIC DETAILS:\n- Open Monday to Saturday, 9 am to 7 pm\n- Closed on Sundays\n- Located in Jubilee Hills, Hyderabad\n\nTo book an appointment, collect the caller's name, preferred day, and preferred time."}
                 value={form.system_prompt}
                 onChange={(e) => setForm({ ...form, system_prompt: e.target.value })}
               />
