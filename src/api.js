@@ -27,10 +27,23 @@ export const updateAgent = (id, agent) =>
 export const deleteAgent = (id) =>
   request(`/agents/${id}`, { method: 'DELETE' })
 
+export const setAgentActive = (id, active) =>
+  request(`/agents/${id}/active`, { method: 'PATCH', body: JSON.stringify({ active }) })
+
 export const fetchCalls = (agentId) =>
   request(`/calls${agentId ? `?agent_id=${agentId}` : ''}`)
 
 export const fetchCallTranscript = (callId) =>
   request(`/calls/${callId}/transcript`)
 
+export const startOutboundCall = (agentId, phoneNumber) =>
+  request('/calls/outbound', {
+    method: 'POST',
+    body: JSON.stringify({ agent_id: agentId, phone_number: phoneNumber }),
+  })
+
+export const recordingUrl = (callId) => `${API_URL}/calls/${callId}/recording`
+
 export const fetchUsage = () => request('/usage')
+
+export const fetchHealth = () => request('/health')

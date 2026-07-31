@@ -1,37 +1,90 @@
 import { useEffect, useState } from 'react'
-import { fetchCallTranscript, fetchCalls } from '../api'
+import {
+  fetchAgents, fetchCallTranscript, fetchCalls, recordingUrl, startOutboundCall,
+} from '../api'
 
 export default function CallsPage() {
   const [calls, setCalls] = useState([])
+  const [agents, setAgents] = useState([])
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [detail, setDetail] = useState(null)
   const [transcript, setTranscript] = useState(null)
-  const [transcriptCallId, setTranscriptCallId] = useState(null)
+
+  const [outboundAgentId, setOutboundAgentId] = useState('')
+  const [outboundNumber, setOutboundNumber] = useState('')
+  const [calling, setCalling] = useState(false)
+
+  const load = () => {
+    fetchCalls().then(setCalls).catch((e) => setError(e.message))
+  }
 
   useEffect(() => {
-    fetchCalls().then(setCalls).catch((e) => setError(e.message))
+    load()
+    fetchAgents().then(setAgents).catch((e) => setError(e.message))
   }, [])
 
-  const viewTranscript = async (callId) => {
-    setTranscriptCallId(callId)
+  const placeCall = async (e) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    setCalling(true)
     try {
-      setTranscript(await fetchCallTranscript(callId))
-    } catch (e) {
+      await startOutboundCall(Number(outboundAgentId), outboundNumber)
+      setNotice(`Calling ${outboundNumber}…`)
+      setOutboundNumber('')
+      setTimeout(load, 3000)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setCalling(false)
+    }
+  }
+
+  const openDetail = async (call) => {
+    setDetail(call)
+    setTranscript(null)
+    try {
+      setTranscript(await fetchCallTranscript(call.id))
+    } catch {
       setTranscript([])
-      setError(e.message)
     }
   }
 
   const formatDuration = (seconds) => {
     if (!seconds) return '-'
-    const m = Math.floor(seconds / 60)
-    const s = seconds % 60
-    return `${m}m ${s}s`
+    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
   }
+
+  const activeAgents = agents.filter((a) => a.active)
 
   return (
     <div className="page">
       <h1>Calls</h1>
       {error && <p className="error">{error}</p>}
+      {notice && <p className="notice">{notice}</p>}
+
+      <form className="outbound-bar" onSubmit={placeCall}>
+        <select
+          required
+          value={outboundAgentId}
+          onChange={(e) => setOutboundAgentId(e.target.value)}
+        >
+          <option value="" disabled>Choose an agent</option>
+          {activeAgents.map((a) => (
+            <option key={a.id} value={a.id}>{a.name} ({a.did})</option>
+          ))}
+        </select>
+        <input
+          required
+          placeholder="Phone number to call"
+          value={outboundNumber}
+          onChange={(e) => setOutboundNumber(e.target.value)}
+        />
+        <button type="submit" disabled={calling}>
+          {calling ? 'Calling…' : 'Call'}
+        </button>
+      </form>
 
       <table>
         <thead>
@@ -39,7 +92,7 @@ export default function CallsPage() {
             <th>ID</th>
             <th>DID</th>
             <th>Direction</th>
-            <th>Caller</th>
+            <th>Other party</th>
             <th>Status</th>
             <th>Started</th>
             <th>Duration</th>
@@ -56,7 +109,7 @@ export default function CallsPage() {
               <td>{c.status}</td>
               <td>{new Date(c.started_at).toLocaleString()}</td>
               <td>{formatDuration(c.duration_seconds)}</td>
-              <td><button onClick={() => viewTranscript(c.id)}>Transcript</button></td>
+              <td><button onClick={() => openDetail(c)}>Details</button></td>
             </tr>
           ))}
           {calls.length === 0 && (
@@ -65,21 +118,49 @@ export default function CallsPage() {
         </tbody>
       </table>
 
-      {transcriptCallId !== null && (
-        <div className="modal-backdrop" onClick={() => setTranscriptCallId(null)}>
+      {detail && (
+        <div className="modal-backdrop" onClick={() => setDetail(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>Transcript — Call {transcriptCallId}</h2>
-            <div className="transcript">
-              {transcript === null && <p>Loading...</p>}
-              {transcript?.length === 0 && <p>No transcript recorded for this call.</p>}
-              {transcript?.map((turn) => (
-                <p key={turn.index} className={`turn turn-${turn.role}`}>
-                  <strong>{turn.role === 'user' ? 'Caller' : 'Agent'}:</strong> {turn.text}
-                </p>
-              ))}
+            <h2>Call {detail.id}</h2>
+
+            {detail.recording_id && (
+              <div>
+                <label className="detail-label">Recording</label>
+                <audio controls src={recordingUrl(detail.id)} style={{ width: '100%' }} />
+              </div>
+            )}
+
+            {detail.analysis && Object.keys(detail.analysis).length > 0 && (
+              <div>
+                <label className="detail-label">Extracted</label>
+                <table className="analysis-table">
+                  <tbody>
+                    {Object.entries(detail.analysis).map(([key, value]) => (
+                      <tr key={key}>
+                        <th>{key}</th>
+                        <td>{value === null ? <em>not found</em> : String(value)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div>
+              <label className="detail-label">Transcript</label>
+              <div className="transcript">
+                {transcript === null && <p>Loading…</p>}
+                {transcript?.length === 0 && <p>No transcript recorded for this call.</p>}
+                {transcript?.map((turn) => (
+                  <p key={turn.index} className={`turn turn-${turn.role}`}>
+                    <strong>{turn.role === 'user' ? 'Caller' : 'Agent'}:</strong> {turn.text}
+                  </p>
+                ))}
+              </div>
             </div>
+
             <div className="modal-actions">
-              <button onClick={() => setTranscriptCallId(null)}>Close</button>
+              <button onClick={() => setDetail(null)}>Close</button>
             </div>
           </div>
         </div>

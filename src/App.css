@@ -207,6 +207,117 @@ button.danger {
   margin-top: 8px;
 }
 
+.notice {
+  color: #065f46;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+.pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pill-live {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.pill-off {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.outbound-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 16px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.outbound-bar select,
+.outbound-bar input {
+  font-family: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.outbound-bar input {
+  flex: 1;
+}
+
+.outbound-bar button {
+  border: none;
+  background: #2563eb;
+  color: white;
+  padding: 8px 20px;
+}
+
+.outbound-bar button:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.field-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  margin-top: 8px;
+}
+
+.field-row {
+  display: flex;
+  gap: 6px;
+}
+
+.field-row input:first-child {
+  flex: 0 0 34%;
+}
+
+.field-row input:nth-child(2) {
+  flex: 1;
+}
+
+.detail-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.analysis-table th {
+  width: 40%;
+  text-align: left;
+  font-weight: 600;
+  background: #f8fafc;
+}
+
+.analysis-table td em {
+  color: #94a3b8;
+}
+
 .transcript {
   max-height: 400px;
   overflow-y: auto;

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { createAgent, deleteAgent, fetchAgents, fetchAvailableDids, updateAgent } from '../api'
+import {
+  createAgent, deleteAgent, fetchAgents, fetchAvailableDids, setAgentActive, updateAgent,
+} from '../api'
 
 const LANGUAGES = [
   { value: 'en-IN', label: 'English' },
@@ -21,6 +23,7 @@ const voiceLabel = (value) =>
 
 const emptyForm = {
   name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN', voice: 'shubh',
+  active: true, analysis_fields: [],
 }
 
 export default function AgentsPage() {
@@ -53,6 +56,8 @@ export default function AgentsPage() {
       did: agent.did,
       language: agent.language || 'en-IN',
       voice: agent.voice || 'shubh',
+      active: agent.active ?? true,
+      analysis_fields: agent.analysis_fields || [],
     })
     fetchAvailableDids(agent.id).then((dids) => setAvailableDids([agent.did, ...dids])).catch((e) => setError(e.message))
     setShowForm(true)
@@ -71,6 +76,28 @@ export default function AgentsPage() {
       load()
     } catch (err) {
       setError(err.message)
+    }
+  }
+
+  const addField = () =>
+    setForm({ ...form, analysis_fields: [...form.analysis_fields, { name: '', description: '' }] })
+
+  const updateField = (index, key, value) => {
+    const fields = form.analysis_fields.map((f, i) =>
+      i === index ? { ...f, [key]: value } : f
+    )
+    setForm({ ...form, analysis_fields: fields })
+  }
+
+  const removeField = (index) =>
+    setForm({ ...form, analysis_fields: form.analysis_fields.filter((_, i) => i !== index) })
+
+  const toggleActive = async (agent) => {
+    try {
+      await setAgentActive(agent.id, !agent.active)
+      load()
+    } catch (e) {
+      setError(e.message)
     }
   }
 
@@ -95,7 +122,7 @@ export default function AgentsPage() {
             <th>DID</th>
             <th>Language</th>
             <th>Voice</th>
-            <th>Greeting</th>
+            <th>Status</th>
             <th></th>
           </tr>
         </thead>
@@ -106,8 +133,13 @@ export default function AgentsPage() {
               <td>{a.did}</td>
               <td>{languageLabel(a.language)}</td>
               <td>{voiceLabel(a.voice)}</td>
-              <td className="truncate">{a.greeting}</td>
               <td>
+                <span className={`pill ${a.active ? 'pill-live' : 'pill-off'}`}>
+                  {a.active ? 'Live' : 'Disabled'}
+                </span>
+              </td>
+              <td>
+                <button onClick={() => toggleActive(a)}>{a.active ? 'Disable' : 'Enable'}</button>
                 <button onClick={() => openEdit(a)}>Edit</button>
                 <button onClick={() => remove(a.id)} className="danger">Delete</button>
               </td>
@@ -198,6 +230,35 @@ export default function AgentsPage() {
                 onChange={(e) => setForm({ ...form, system_prompt: e.target.value })}
               />
             </label>
+
+            <div className="field-group">
+              <div className="field-group-header">
+                <span>Extract after each call</span>
+                <button type="button" onClick={addField}>+ Add field</button>
+              </div>
+              <span className="field-hint">
+                Details to pull out of every conversation with this agent — for example
+                "appointment_date" or "budget". Leave empty to skip analysis.
+              </span>
+
+              {form.analysis_fields.map((field, i) => (
+                <div className="field-row" key={i}>
+                  <input
+                    placeholder="field_name"
+                    value={field.name}
+                    onChange={(e) => updateField(i, 'name', e.target.value)}
+                  />
+                  <input
+                    placeholder="What it means, to guide extraction"
+                    value={field.description}
+                    onChange={(e) => updateField(i, 'description', e.target.value)}
+                  />
+                  <button type="button" className="danger" onClick={() => removeField(i)}>
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
 
             <div className="modal-actions">
               <button type="button" onClick={() => setShowForm(false)}>Cancel</button>
