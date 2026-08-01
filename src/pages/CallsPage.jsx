@@ -130,6 +130,15 @@ export default function CallsPage() {
               </div>
             )}
 
+            {detail.webhook_status && (
+              <div>
+                <label className="detail-label">Webhook</label>
+                <span className={`pill ${detail.webhook_status === 'sent' ? 'pill-live' : 'pill-fail'}`}>
+                  {detail.webhook_status}
+                </span>
+              </div>
+            )}
+
             {detail.analysis && Object.keys(detail.analysis).length > 0 && (
               <div>
                 <label className="detail-label">Extracted</label>

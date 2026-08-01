@@ -23,7 +23,7 @@ const voiceLabel = (value) =>
 
 const emptyForm = {
   name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN', voice: 'shubh',
-  active: true, analysis_fields: [],
+  active: true, analysis_fields: [], webhook_enabled: false, webhook_url: '',
 }
 
 export default function AgentsPage() {
@@ -58,6 +58,8 @@ export default function AgentsPage() {
       voice: agent.voice || 'shubh',
       active: agent.active ?? true,
       analysis_fields: agent.analysis_fields || [],
+      webhook_enabled: agent.webhook_enabled ?? false,
+      webhook_url: agent.webhook_url || '',
     })
     fetchAvailableDids(agent.id).then((dids) => setAvailableDids([agent.did, ...dids])).catch((e) => setError(e.message))
     setShowForm(true)
@@ -258,6 +260,46 @@ export default function AgentsPage() {
                   </button>
                 </div>
               ))}
+            </div>
+
+            <div className="field-group">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={form.webhook_enabled}
+                  onChange={(e) => setForm({ ...form, webhook_enabled: e.target.checked })}
+                />
+                Send the extracted details to a webhook after each call
+              </label>
+
+              {form.webhook_enabled && (
+                <>
+                  <input
+                    required
+                    placeholder="https://your-automation.example.com/webhook/..."
+                    value={form.webhook_url}
+                    onChange={(e) => setForm({ ...form, webhook_url: e.target.value })}
+                  />
+                  <div className="callout">
+                    <strong>The extraction fields above are what gets posted.</strong>
+                    <ul>
+                      <li>
+                        Name each field exactly as your webhook expects it — for example
+                        <code>Patient_Name</code>, not <code>patient name</code>.
+                      </li>
+                      <li>
+                        Your system prompt must actually make the agent <em>ask</em> for every
+                        one of them during the call. Anything the caller never says cannot be
+                        extracted, and will be sent as null.
+                      </li>
+                      <li>
+                        Confirm details back to the caller before ending — a misheard phone
+                        number goes straight through to your webhook.
+                      </li>
+                    </ul>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="modal-actions">
