@@ -112,11 +112,17 @@ export default function AgentsPage() {
   return (
     <div className="page">
       <div className="page-header">
-        <h1>Agents</h1>
-        <button onClick={openCreate}>+ Create Agent</button>
+        <div>
+          <h1>Agents</h1>
+          <p className="page-subtitle">
+            Each agent is a system prompt bound to one phone number.
+          </p>
+        </div>
+        <button onClick={openCreate}>Create agent</button>
       </div>
       {error && <p className="error">{error}</p>}
 
+      <div className="table-scroll">
       <table>
         <thead>
           <tr>
@@ -152,6 +158,7 @@ export default function AgentsPage() {
           )}
         </tbody>
       </table>
+      </div>
 
       {showForm && (
         <div className="modal-backdrop" onClick={() => setShowForm(false)}>

@@ -17,9 +17,15 @@ export default function UsagePage() {
 
   return (
     <div className="page">
-      <h1>Usage</h1>
+      <div className="page-header">
+        <div>
+          <h1>Usage</h1>
+          <p className="page-subtitle">Call volume and talk time, broken down by agent.</p>
+        </div>
+      </div>
       {error && <p className="error">{error}</p>}
 
+      <div className="table-scroll">
       <table>
         <thead>
           <tr>
@@ -43,6 +49,7 @@ export default function UsagePage() {
           )}
         </tbody>
       </table>
+      </div>
     </div>
   )
 }

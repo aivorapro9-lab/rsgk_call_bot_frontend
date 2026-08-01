@@ -60,7 +60,14 @@ export default function CallsPage() {
 
   return (
     <div className="page">
-      <h1>Calls</h1>
+      <div className="page-header">
+        <div>
+          <h1>Calls</h1>
+          <p className="page-subtitle">
+            Every inbound and outbound call, with transcripts and recordings.
+          </p>
+        </div>
+      </div>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
@@ -86,6 +93,7 @@ export default function CallsPage() {
         </button>
       </form>
 
+      <div className="table-scroll">
       <table>
         <thead>
           <tr>
@@ -117,6 +125,7 @@ export default function CallsPage() {
           )}
         </tbody>
       </table>
+      </div>
 
       {detail && (
         <div className="modal-backdrop" onClick={() => setDetail(null)}>

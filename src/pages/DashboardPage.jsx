@@ -22,7 +22,12 @@ export default function DashboardPage() {
 
   return (
     <div className="page">
-      <h1>Dashboard</h1>
+      <div className="page-header">
+        <div>
+          <h1>Overview</h1>
+          <p className="page-subtitle">How your agents are performing today.</p>
+        </div>
+      </div>
       {error && <p className="error">{error}</p>}
 
       <div className="stat-row">
@@ -40,7 +45,8 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <h2>Recent Calls</h2>
+      <h2>Recent calls</h2>
+      <div className="table-scroll">
       <table>
         <thead>
           <tr>
@@ -66,6 +72,7 @@ export default function DashboardPage() {
           )}
         </tbody>
       </table>
+      </div>
     </div>
   )
 }
