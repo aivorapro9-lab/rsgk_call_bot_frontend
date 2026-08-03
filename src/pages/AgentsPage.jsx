@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   createAgent, deleteAgent, fetchAgents, fetchAvailableDids, setAgentActive, updateAgent,
 } from '../api'
+import CopyableCode from '../components/CopyableCode'
 
 const LANGUAGES = [
   { value: 'en-IN', label: 'English' },
@@ -32,6 +33,7 @@ export default function AgentsPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(emptyForm)
+  const [editingCode, setEditingCode] = useState(null)
   const [error, setError] = useState('')
 
   const load = () => {
@@ -42,6 +44,7 @@ export default function AgentsPage() {
 
   const openCreate = () => {
     setEditingId(null)
+    setEditingCode(null)
     setForm(emptyForm)
     fetchAvailableDids().then(setAvailableDids).catch((e) => setError(e.message))
     setShowForm(true)
@@ -49,6 +52,7 @@ export default function AgentsPage() {
 
   const openEdit = (agent) => {
     setEditingId(agent.id)
+    setEditingCode(agent.agent_code)
     setForm({
       name: agent.name,
       system_prompt: agent.system_prompt,
@@ -123,22 +127,35 @@ export default function AgentsPage() {
       {error && <p className="error">{error}</p>}
 
       <div className="table-scroll">
-      <table>
+      <table className="agents-table">
+        <colgroup>
+          <col style={{ width: '30%' }} />
+          <col style={{ width: '17%' }} />
+          <col style={{ width: '13%' }} />
+          <col style={{ width: '10%' }} />
+          <col style={{ width: '12%' }} />
+          <col />
+        </colgroup>
         <thead>
           <tr>
-            <th>Name</th>
-            <th>DID</th>
+            <th>Agent</th>
+            <th>Phone number</th>
             <th>Language</th>
             <th>Voice</th>
             <th>Status</th>
-            <th></th>
+            <th className="col-actions">Actions</th>
           </tr>
         </thead>
         <tbody>
           {agents.map((a) => (
             <tr key={a.id}>
-              <td>{a.name}</td>
-              <td>{a.did}</td>
+              <td>
+                <div className="cell-stack">
+                  <span className="cell-title">{a.name}</span>
+                  <CopyableCode value={a.agent_code} />
+                </div>
+              </td>
+              <td className="cell-number">{a.did}</td>
               <td>{languageLabel(a.language)}</td>
               <td>{voiceLabel(a.voice)}</td>
               <td>
@@ -146,7 +163,7 @@ export default function AgentsPage() {
                   {a.active ? 'Live' : 'Disabled'}
                 </span>
               </td>
-              <td>
+              <td className="col-actions">
                 <button onClick={() => toggleActive(a)}>{a.active ? 'Disable' : 'Enable'}</button>
                 <button onClick={() => openEdit(a)}>Edit</button>
                 <button onClick={() => remove(a.id)} className="danger">Delete</button>
@@ -154,7 +171,11 @@ export default function AgentsPage() {
             </tr>
           ))}
           {agents.length === 0 && (
-            <tr><td colSpan={6}>No agents yet — create one to link a phone number.</td></tr>
+            <tr>
+              <td colSpan={6} className="empty-cell">
+                No agents yet — create one to link a phone number.
+              </td>
+            </tr>
           )}
         </tbody>
       </table>
@@ -163,7 +184,10 @@ export default function AgentsPage() {
       {showForm && (
         <div className="modal-backdrop" onClick={() => setShowForm(false)}>
           <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-            <h2>{editingId ? 'Edit Agent' : 'Create Agent'}</h2>
+            <div className="modal-title">
+              <h2>{editingId ? 'Edit agent' : 'Create agent'}</h2>
+              {editingCode && <CopyableCode value={editingCode} />}
+            </div>
 
             <label>
               Agent Name

@@ -264,6 +264,100 @@ td:last-child {
   color: var(--text-muted);
 }
 
+/* Vertical rules keep wide tables readable across columns without adding weight. */
+.agents-table th + th,
+.agents-table td + td {
+  border-left: 1px solid var(--line-soft);
+}
+
+.agents-table td {
+  vertical-align: middle;
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+.cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+}
+
+.cell-title {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.cell-number {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.col-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.empty-cell {
+  color: var(--text-muted);
+  padding-top: 26px;
+  padding-bottom: 26px;
+  text-align: center;
+}
+
+/* ── Copyable identifier ───────────────────────────────────────────────────── */
+
+.code-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.code-chip-value {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+.code-chip-copy {
+  border: none;
+  background: none;
+  padding: 2px;
+  margin: 0;
+  border-radius: 4px;
+  color: var(--text-faint);
+  display: inline-grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+
+.code-chip-copy svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Reveal on row hover or keyboard focus so the identifier stays quiet at rest. */
+tr:hover .code-chip-copy,
+.code-chip-copy:focus-visible,
+.modal-title .code-chip-copy {
+  opacity: 1;
+}
+
+.code-chip-copy:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.modal-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* ── Buttons ───────────────────────────────────────────────────────────────── */
 
 button {
