@@ -22,6 +22,15 @@ export default function CallsPage() {
   useEffect(() => {
     load()
     fetchAgents().then(setAgents).catch((e) => setError(e.message))
+
+    const interval = setInterval(load, 5000)
+    const onFocus = () => load()
+    window.addEventListener('focus', onFocus)
+
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('focus', onFocus)
+    }
   }, [])
 
   const placeCall = async (e) => {
