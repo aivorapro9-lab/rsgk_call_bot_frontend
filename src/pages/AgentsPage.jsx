@@ -22,9 +22,13 @@ const languageLabel = (value) =>
 const voiceLabel = (value) =>
   VOICES.find((v) => v.value === value)?.label || value
 
+// Every field the agent API accepts has to be present here and in openEdit below.
+// PUT /agents/{id} rewrites the whole row and fills anything the body omits with
+// its default, so a key missing from the form is silently cleared on every save.
 const emptyForm = {
   name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN', voice: 'shubh',
   active: true, analysis_fields: [], webhook_enabled: false, webhook_url: '',
+  voicemail_detection_enabled: true, voicemail_message: '',
 }
 
 export default function AgentsPage() {
@@ -64,6 +68,8 @@ export default function AgentsPage() {
       analysis_fields: agent.analysis_fields || [],
       webhook_enabled: agent.webhook_enabled ?? false,
       webhook_url: agent.webhook_url || '',
+      voicemail_detection_enabled: agent.voicemail_detection_enabled ?? true,
+      voicemail_message: agent.voicemail_message || '',
     })
     fetchAvailableDids(agent.id).then((dids) => setAvailableDids([agent.did, ...dids])).catch((e) => setError(e.message))
     setShowForm(true)
@@ -108,7 +114,7 @@ export default function AgentsPage() {
   }
 
   const remove = async (id) => {
-    if (!confirm('Delete this agent? Its DID will become available again.')) return
+    if (!confirm('Delete this agent? Its phone number will become available again.')) return
     await deleteAgent(id)
     load()
   }
@@ -199,7 +205,7 @@ export default function AgentsPage() {
             </label>
 
             <label>
-              Phone Number (DID)
+              Phone Number
               <select
                 required
                 value={form.did}
@@ -326,6 +332,54 @@ export default function AgentsPage() {
                       <li>
                         Confirm details back to the caller before ending — a misheard phone
                         number goes straight through to your webhook.
+                      </li>
+                    </ul>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="field-group">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={form.voicemail_detection_enabled}
+                  onChange={(e) => setForm({
+                    ...form, voicemail_detection_enabled: e.target.checked,
+                  })}
+                />
+                Leave a message when an outbound call reaches voicemail
+              </label>
+
+              {form.voicemail_detection_enabled && (
+                <>
+                  <textarea
+                    required
+                    rows={4}
+                    placeholder={"Hello, this is Priya from Skanda Dental Clinic, calling about your appointment. Please call us back on 0 4 0 1 2 3 4 5 6 7 when you get this. Thank you."}
+                    value={form.voicemail_message}
+                    onChange={(e) => setForm({ ...form, voicemail_message: e.target.value })}
+                  />
+                  <div className="callout">
+                    <strong>This applies to outbound calls only.</strong>
+                    <ul>
+                      <li>
+                        The agent waits to hear the other side before it speaks, so answered
+                        outbound calls start with a short pause. Inbound calls are unaffected.
+                      </li>
+                      <li>
+                        The message is spoken once into the recording and then the call ends.
+                        There is no conversation, so write it as a complete standalone message.
+                      </li>
+                      <li>
+                        Write phone numbers digit by digit with spaces —
+                        <code>0 4 0 1 2 3 4 5 6 7</code>, not <code>04012345 67</code> — or they
+                        are read out as lakhs and crores.
+                      </li>
+                      <li>
+                        Voicemail calls are logged with status <code>voicemail</code>, and
+                        extraction and the webhook are skipped so a recorded announcement never
+                        reaches your systems as a lead.
                       </li>
                     </ul>
                   </div>

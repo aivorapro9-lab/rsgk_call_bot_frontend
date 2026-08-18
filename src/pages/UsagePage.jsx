@@ -30,7 +30,7 @@ export default function UsagePage() {
         <thead>
           <tr>
             <th>Agent</th>
-            <th>DID</th>
+            <th>Phone Number</th>
             <th>Total Calls</th>
             <th>Total Talk Time</th>
           </tr>
@@ -39,7 +39,7 @@ export default function UsagePage() {
           {usage.map((u) => (
             <tr key={u.agent_id}>
               <td>{u.name}</td>
-              <td>{u.did}</td>
+              <td className="cell-mono">{u.did}</td>
               <td>{u.total_calls}</td>
               <td>{formatDuration(u.total_duration_seconds)}</td>
             </tr>

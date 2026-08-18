@@ -47,3 +47,14 @@ export const recordingUrl = (callId) => `${API_URL}/calls/${callId}/recording`
 export const fetchUsage = () => request('/usage')
 
 export const fetchHealth = () => request('/health')
+
+export const fetchCallbacks = (state, agentId) => {
+  const params = new URLSearchParams()
+  if (state) params.set('state', state)
+  if (agentId) params.set('agent_id', agentId)
+  const qs = params.toString()
+  return request(`/callbacks${qs ? `?${qs}` : ''}`)
+}
+
+export const cancelCallback = (id) =>
+  request(`/callbacks/${id}`, { method: 'DELETE' })

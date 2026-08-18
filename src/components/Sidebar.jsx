@@ -31,6 +31,10 @@ const links = [
     icon: <Icon><path d="M6.5 4h-3v3A13.5 13.5 0 0 0 17 20.5h3v-3l-4-1.5-2 2a15 15 0 0 1-5.5-5.5l2-2L6.5 4Z" /></Icon>,
   },
   {
+    to: '/callbacks', label: 'Callbacks',
+    icon: <Icon><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></Icon>,
+  },
+  {
     to: '/usage', label: 'Usage',
     icon: <Icon><path d="M4 19V5m0 14h16M8 19v-6m4 6V8m4 11v-4" /></Icon>,
   },
@@ -78,15 +82,15 @@ export default function Sidebar() {
 
       <div className="sidebar-footer">
         <div className={`status status-${state.tone}`}>
-          <span className="status-dot" />
-          <div className="status-text">
+          <div className="status-main">
+            <span className="status-dot" />
             <strong>{state.label}</strong>
-            <span>
-              {registered === true && 'Telephony registered'}
-              {registered === false && 'Telephony offline'}
-              {registered == null && 'Checking telephony…'}
-            </span>
           </div>
+          <span className="status-sub">
+            {registered === true && 'Telephony registered'}
+            {registered === false && 'Telephony offline'}
+            {registered == null && 'Checking telephony…'}
+          </span>
         </div>
       </div>
     </nav>

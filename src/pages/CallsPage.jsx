@@ -2,13 +2,17 @@ import { useEffect, useState } from 'react'
 import {
   fetchAgents, fetchCallTranscript, fetchCalls, recordingUrl, startOutboundCall,
 } from '../api'
+import StatusBadge from '../components/StatusBadge'
 
 export default function CallsPage() {
   const [calls, setCalls] = useState([])
   const [agents, setAgents] = useState([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [detail, setDetail] = useState(null)
+  // The id, not the row. Holding the row itself would freeze the modal on the
+  // snapshot taken when it was opened, so a call still in progress would keep
+  // showing no duration and no analysis even after the poll below refreshed it.
+  const [detailId, setDetailId] = useState(null)
   const [transcript, setTranscript] = useState(null)
 
   const [outboundAgentId, setOutboundAgentId] = useState('')
@@ -50,15 +54,23 @@ export default function CallsPage() {
     }
   }
 
-  const openDetail = async (call) => {
-    setDetail(call)
+  const detail = detailId === null ? null : calls.find((c) => c.id === detailId) || null
+
+  // Re-fetched on status change as well as on open: the transcript is only written
+  // once the call has ended, so a modal opened mid-call gets a 404 and would sit on
+  // "no transcript" forever otherwise.
+  const detailStatus = detail?.status
+  useEffect(() => {
+    if (detailId === null) return undefined
+
+    let cancelled = false
     setTranscript(null)
-    try {
-      setTranscript(await fetchCallTranscript(call.id))
-    } catch {
-      setTranscript([])
-    }
-  }
+    fetchCallTranscript(detailId)
+      .then((turns) => { if (!cancelled) setTranscript(turns) })
+      .catch(() => { if (!cancelled) setTranscript([]) })
+
+    return () => { cancelled = true }
+  }, [detailId, detailStatus])
 
   const formatDuration = (seconds) => {
     if (!seconds) return '-'
@@ -107,8 +119,8 @@ export default function CallsPage() {
         <thead>
           <tr>
             <th>ID</th>
-            <th>DID</th>
-            <th>Direction</th>
+            <th>Phone Number</th>
+            <th>Type</th>
             <th>Other party</th>
             <th>Status</th>
             <th>Started</th>
@@ -119,25 +131,29 @@ export default function CallsPage() {
         <tbody>
           {calls.map((c) => (
             <tr key={c.id}>
-              <td>{c.id}</td>
-              <td>{c.did}</td>
-              <td>{c.direction}</td>
+              <td className="cell-mono">{c.id}</td>
+              <td className="cell-mono">{c.did}</td>
+              <td>
+                {c.callback_of_call_id
+                  ? `↩ Callback of #${c.callback_of_call_id}`
+                  : c.direction === 'inbound' ? 'Inbound' : 'Outbound'}
+              </td>
               <td>{c.caller_number || '-'}</td>
-              <td>{c.status}</td>
-              <td>{new Date(c.started_at).toLocaleString()}</td>
+              <td><StatusBadge status={c.status} /></td>
+              <td className="cell-mono">{new Date(c.started_at).toLocaleString()}</td>
               <td>{formatDuration(c.duration_seconds)}</td>
-              <td><button onClick={() => openDetail(c)}>Details</button></td>
+              <td><button onClick={() => setDetailId(c.id)}>Details</button></td>
             </tr>
           ))}
           {calls.length === 0 && (
-            <tr><td colSpan={8}>No calls yet.</td></tr>
+            <tr><td colSpan={8}>No calls yet — place an outbound call above, or wait for one to come in.</td></tr>
           )}
         </tbody>
       </table>
       </div>
 
       {detail && (
-        <div className="modal-backdrop" onClick={() => setDetail(null)}>
+        <div className="modal-backdrop" onClick={() => setDetailId(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>Call {detail.id}</h2>
 
@@ -187,7 +203,7 @@ export default function CallsPage() {
             </div>
 
             <div className="modal-actions">
-              <button onClick={() => setDetail(null)}>Close</button>
+              <button onClick={() => setDetailId(null)}>Close</button>
             </div>
           </div>
         </div>
