@@ -29,6 +29,7 @@ const emptyForm = {
   name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN', voice: 'shubh',
   active: true, analysis_fields: [], webhook_enabled: false, webhook_url: '',
   voicemail_detection_enabled: true, voicemail_message: '',
+  appointment_notify_enabled: false,
 }
 
 export default function AgentsPage() {
@@ -70,6 +71,7 @@ export default function AgentsPage() {
       webhook_url: agent.webhook_url || '',
       voicemail_detection_enabled: agent.voicemail_detection_enabled ?? true,
       voicemail_message: agent.voicemail_message || '',
+      appointment_notify_enabled: agent.appointment_notify_enabled ?? false,
     })
     fetchAvailableDids(agent.id).then((dids) => setAvailableDids([agent.did, ...dids])).catch((e) => setError(e.message))
     setShowForm(true)
@@ -336,6 +338,42 @@ export default function AgentsPage() {
                     </ul>
                   </div>
                 </>
+              )}
+            </div>
+
+            <div className="field-group">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={form.appointment_notify_enabled}
+                  onChange={(e) => setForm({
+                    ...form, appointment_notify_enabled: e.target.checked,
+                  })}
+                />
+                Notify RSGK's booking system when a call captures a full appointment
+              </label>
+
+              {form.appointment_notify_enabled && (
+                <div className="callout">
+                  <strong>
+                    Requires extraction fields named exactly <code>patient_name</code>,
+                    <code>date</code>, and <code>time</code> above — case-sensitive.
+                  </strong>
+                  <ul>
+                    <li>
+                      All three must come back non-empty on a call for the notification
+                      to fire. If any one is missing, nothing is sent.
+                    </li>
+                    <li>
+                      The phone number sent is the caller's own number, not anything
+                      extracted from the conversation.
+                    </li>
+                    <li>
+                      Inbound calls only, and only once per call — this is separate
+                      from, and unaffected by, the webhook above.
+                    </li>
+                  </ul>
+                </div>
               )}
             </div>
 
