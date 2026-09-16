@@ -306,10 +306,10 @@ export default function AgentsPage() {
               <span className="field-hint">
                 Who gets a WhatsApp message when this agent books an appointment —
                 usually the doctor or the front desk, not the caller. Enter a
-                ten-digit mobile number, for example 9876543210. Leave it blank to
-                turn these notifications off for this agent.
+                ten-digit mobile number, for example 9876543210.
               </span>
               <input
+                required
                 placeholder="9876543210"
                 value={form.notify_phone}
                 onChange={(e) => setForm({ ...form, notify_phone: e.target.value })}
