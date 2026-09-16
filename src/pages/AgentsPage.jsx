@@ -29,6 +29,7 @@ const emptyForm = {
   name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN', voice: 'shubh',
   active: true, analysis_fields: [], webhook_enabled: false, webhook_url: '',
   voicemail_detection_enabled: true, voicemail_message: '',
+  notify_phone: '',
 }
 
 export default function AgentsPage() {
@@ -70,6 +71,7 @@ export default function AgentsPage() {
       webhook_url: agent.webhook_url || '',
       voicemail_detection_enabled: agent.voicemail_detection_enabled ?? true,
       voicemail_message: agent.voicemail_message || '',
+      notify_phone: agent.notify_phone || '',
     })
     fetchAvailableDids(agent.id).then((dids) => setAvailableDids([agent.did, ...dids])).catch((e) => setError(e.message))
     setShowForm(true)
@@ -298,6 +300,21 @@ export default function AgentsPage() {
                 </div>
               ))}
             </div>
+
+            <label>
+              WhatsApp Notification Number
+              <span className="field-hint">
+                Who gets a WhatsApp message when this agent books an appointment —
+                usually the doctor or the front desk, not the caller. Enter a
+                ten-digit mobile number, for example 9876543210. Leave it blank to
+                turn these notifications off for this agent.
+              </span>
+              <input
+                placeholder="9876543210"
+                value={form.notify_phone}
+                onChange={(e) => setForm({ ...form, notify_phone: e.target.value })}
+              />
+            </label>
 
             <div className="field-group">
               <label className="checkbox-label">
