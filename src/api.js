@@ -7,11 +7,24 @@ async function request(path, options = {}) {
   })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.detail || `Request failed: ${res.status}`)
+    const error = new Error(body.detail || `Request failed: ${res.status}`)
+    // Callers need to tell a wrong login (401) from a missing permission (403).
+    error.status = res.status
+    throw error
   }
   if (res.status === 204) return null
   return res.json()
 }
+
+// btoa alone throws on anything outside Latin-1, so a password with a Hindi or
+// Telugu character could never be sent. Encoding to UTF-8 bytes first avoids that.
+const basicAuth = ({ username, password }) => {
+  const bytes = new TextEncoder().encode(`${username}:${password}`)
+  return `Basic ${btoa(String.fromCharCode(...bytes))}`
+}
+
+export const login = (username, password) =>
+  request('/login', { method: 'POST', body: JSON.stringify({ username, password }) })
 
 export const fetchAgents = () => request('/agents')
 
@@ -43,6 +56,14 @@ export const startOutboundCall = (agentId, phoneNumber) =>
   })
 
 export const recordingUrl = (callId) => `${API_URL}/calls/${callId}/recording`
+
+// The credentials go with the request itself — the backend re-checks them every
+// time, so a hidden button is never the only thing standing in the way.
+export const deleteCall = (callId, credentials) =>
+  request(`/calls/${callId}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', Authorization: basicAuth(credentials) },
+  })
 
 export const fetchUsage = () => request('/usage')
 

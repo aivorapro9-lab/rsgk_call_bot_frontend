@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { fetchHealth } from '../api'
+import { ROLE_LABELS } from '../auth'
 
 const Icon = ({ children }) => (
   <svg
@@ -40,7 +41,7 @@ const links = [
   },
 ]
 
-export default function Sidebar() {
+export default function Sidebar({ auth, onLogout }) {
   const [health, setHealth] = useState(null)
 
   useEffect(() => {
@@ -91,6 +92,16 @@ export default function Sidebar() {
             {registered === false && 'Telephony offline'}
             {registered == null && 'Checking telephony…'}
           </span>
+        </div>
+
+        <div className="session">
+          <div className="session-user">
+            <strong>{auth.username}</strong>
+            <span>{ROLE_LABELS[auth.role]}</span>
+          </div>
+          <button type="button" className="session-logout" onClick={onLogout}>
+            Log out
+          </button>
         </div>
       </div>
     </nav>

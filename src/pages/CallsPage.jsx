@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
-  fetchAgents, fetchCallTranscript, fetchCalls, recordingUrl, startOutboundCall,
+  deleteCall, fetchAgents, fetchCallTranscript, fetchCalls, recordingUrl, startOutboundCall,
 } from '../api'
+import { isSuperAdmin } from '../auth'
 import StatusBadge from '../components/StatusBadge'
 
-export default function CallsPage() {
+export default function CallsPage({ auth, onUnauthorized }) {
   const [calls, setCalls] = useState([])
   const [agents, setAgents] = useState([])
   const [error, setError] = useState('')
@@ -18,6 +19,7 @@ export default function CallsPage() {
   const [outboundAgentId, setOutboundAgentId] = useState('')
   const [outboundNumber, setOutboundNumber] = useState('')
   const [calling, setCalling] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const load = () => {
     fetchCalls().then(setCalls).catch((e) => setError(e.message))
@@ -51,6 +53,37 @@ export default function CallsPage() {
       setError(err.message)
     } finally {
       setCalling(false)
+    }
+  }
+
+  const removeCall = async (call) => {
+    const confirmed = confirm(
+      `Permanently delete call #${call.id}?\n\n` +
+      'This removes the call, its transcript and its recording for good. ' +
+      'It cannot be undone.'
+    )
+    if (!confirmed) return
+
+    setError('')
+    setNotice('')
+    setDeleting(true)
+    try {
+      await deleteCall(call.id, auth)
+      setDetailId(null)
+      // Dropped from the list straight away rather than waiting up to five
+      // seconds for the next poll to notice it has gone.
+      setCalls((prev) => prev.filter((c) => c.id !== call.id))
+      setNotice(`Call #${call.id} was permanently deleted.`)
+    } catch (err) {
+      // The saved password no longer matches .env — the login is stale, not
+      // just this request, so the only useful next step is logging in again.
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setError(err.message)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -203,6 +236,16 @@ export default function CallsPage() {
             </div>
 
             <div className="modal-actions">
+              {isSuperAdmin(auth) && (
+                <button
+                  type="button"
+                  className="danger modal-action-start"
+                  disabled={deleting}
+                  onClick={() => removeCall(detail)}
+                >
+                  {deleting ? 'Deleting…' : 'Delete call'}
+                </button>
+              )}
               <button onClick={() => setDetailId(null)}>Close</button>
             </div>
           </div>
