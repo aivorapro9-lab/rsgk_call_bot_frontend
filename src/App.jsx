@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { login } from './api'
-import { clearAuth, loadAuth, saveAuth } from './auth'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import {
+  fetchCurrentUser,
+  logout as endSession,
+  SESSION_EXPIRED_EVENT,
+} from './api'
 import Sidebar from './components/Sidebar'
 import DashboardPage from './pages/DashboardPage'
 import AgentsPage from './pages/AgentsPage'
@@ -12,47 +15,93 @@ import UsagePage from './pages/UsagePage'
 import './App.css'
 
 export default function App() {
-  const [auth, setAuth] = useState(loadAuth)
+  // undefined means the initial /me request is still running. Keeping it
+  // separate from null prevents the sign-in form flashing during page reloads.
+  const [auth, setAuth] = useState(undefined)
+  const [authMessage, setAuthMessage] = useState('')
+  const [logoutError, setLogoutError] = useState('')
+  const [signingOut, setSigningOut] = useState(false)
 
-  const handleLogin = (next) => {
-    saveAuth(next)
-    setAuth(next)
-  }
-
-  const logout = () => {
-    clearAuth()
-    setAuth(null)
-  }
-
-  // A stored login is re-checked once per page load. Without this, changing a
-  // password in .env would leave everyone who logged in before still looking
-  // logged in, until the first delete failed. Only a 401 logs out — a backend
-  // that is briefly down must not throw everyone back to the login screen.
   useEffect(() => {
-    const stored = loadAuth()
-    if (!stored) return
-    login(stored.username, stored.password)
-      .then(({ role }) => {
-        if (role !== stored.role) handleLogin({ ...stored, role })
+    let cancelled = false
+
+    fetchCurrentUser()
+      .then((principal) => {
+        if (!cancelled) setAuth(principal)
       })
-      .catch((err) => {
-        if (err.status === 401) logout()
+      .catch((error) => {
+        if (cancelled) return
+        setAuth(null)
+        if (error.status !== 401) {
+          setAuthMessage('Could not verify your session. You can try signing in again.')
+        }
       })
+
+    return () => { cancelled = true }
   }, [])
 
-  if (!auth) return <LoginPage onLogin={handleLogin} />
+  useEffect(() => {
+    const sessionExpired = () => {
+      setAuth(null)
+      setAuthMessage('Your session expired. Please sign in again.')
+    }
+    window.addEventListener(SESSION_EXPIRED_EVENT, sessionExpired)
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, sessionExpired)
+  }, [])
+
+  const handleAuthenticated = (principal) => {
+    setAuthMessage('')
+    setLogoutError('')
+    setAuth(principal)
+  }
+
+  const handleLogout = async () => {
+    if (signingOut) return
+    setSigningOut(true)
+    setLogoutError('')
+    try {
+      await endSession()
+      setAuth(null)
+      setAuthMessage('You have been logged out.')
+    } catch (error) {
+      setLogoutError(error.message)
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  if (auth === undefined) {
+    return (
+      <main className="login-screen" aria-busy="true">
+        <div className="login-card session-check">
+          <span className="brand-mark">R</span>
+          <p>Checking your session…</p>
+        </div>
+      </main>
+    )
+  }
+
+  if (!auth) {
+    return <LoginPage onAuthenticated={handleAuthenticated} initialMessage={authMessage} />
+  }
 
   return (
     <BrowserRouter>
       <div className="layout">
-        <Sidebar auth={auth} onLogout={logout} />
+        <Sidebar
+          auth={auth}
+          onLogout={handleLogout}
+          signingOut={signingOut}
+          logoutError={logoutError}
+        />
         <main className="content">
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/agents" element={<AgentsPage />} />
-            <Route path="/calls" element={<CallsPage auth={auth} onUnauthorized={logout} />} />
+            <Route path="/calls" element={<CallsPage auth={auth} />} />
             <Route path="/callbacks" element={<CallbacksPage />} />
             <Route path="/usage" element={<UsagePage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
       </div>

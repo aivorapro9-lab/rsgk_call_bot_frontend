@@ -5,7 +5,7 @@ import {
 import { isSuperAdmin } from '../auth'
 import StatusBadge from '../components/StatusBadge'
 
-export default function CallsPage({ auth, onUnauthorized }) {
+export default function CallsPage({ auth }) {
   const [calls, setCalls] = useState([])
   const [agents, setAgents] = useState([])
   const [error, setError] = useState('')
@@ -68,19 +68,13 @@ export default function CallsPage({ auth, onUnauthorized }) {
     setNotice('')
     setDeleting(true)
     try {
-      await deleteCall(call.id, auth)
+      await deleteCall(call.id)
       setDetailId(null)
       // Dropped from the list straight away rather than waiting up to five
       // seconds for the next poll to notice it has gone.
       setCalls((prev) => prev.filter((c) => c.id !== call.id))
       setNotice(`Call #${call.id} was permanently deleted.`)
     } catch (err) {
-      // The saved password no longer matches .env — the login is stale, not
-      // just this request, so the only useful next step is logging in again.
-      if (err.status === 401) {
-        onUnauthorized()
-        return
-      }
       setError(err.message)
     } finally {
       setDeleting(false)
@@ -193,7 +187,12 @@ export default function CallsPage({ auth, onUnauthorized }) {
             {detail.recording_id && (
               <div>
                 <label className="detail-label">Recording</label>
-                <audio controls src={recordingUrl(detail.id)} style={{ width: '100%' }} />
+                <audio
+                  controls
+                  crossOrigin="use-credentials"
+                  src={recordingUrl(detail.id)}
+                  style={{ width: '100%' }}
+                />
               </div>
             )}
 

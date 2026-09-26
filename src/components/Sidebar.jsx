@@ -41,7 +41,7 @@ const links = [
   },
 ]
 
-export default function Sidebar({ auth, onLogout }) {
+export default function Sidebar({ auth, onLogout, signingOut, logoutError }) {
   const [health, setHealth] = useState(null)
 
   useEffect(() => {
@@ -97,12 +97,18 @@ export default function Sidebar({ auth, onLogout }) {
         <div className="session">
           <div className="session-user">
             <strong>{auth.username}</strong>
-            <span>{ROLE_LABELS[auth.role]}</span>
+            <span>{ROLE_LABELS[auth.role] || auth.role}</span>
           </div>
-          <button type="button" className="session-logout" onClick={onLogout}>
-            Log out
+          <button
+            type="button"
+            className="session-logout"
+            onClick={onLogout}
+            disabled={signingOut}
+          >
+            {signingOut ? 'Logging out…' : 'Log out'}
           </button>
         </div>
+        {logoutError && <p className="session-error" role="alert">{logoutError}</p>}
       </div>
     </nav>
   )

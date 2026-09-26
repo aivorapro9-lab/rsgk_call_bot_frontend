@@ -1,30 +1,71 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
-async function request(path, options = {}) {
-  const res = await fetch(`${API_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  })
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    const error = new Error(body.detail || `Request failed: ${res.status}`)
-    // Callers need to tell a wrong login (401) from a missing permission (403).
-    error.status = res.status
+export const SESSION_EXPIRED_EVENT = 'rsgk:session-expired'
+
+const detailMessage = (detail, status) => {
+  if (typeof detail === 'string' && detail.trim()) return detail
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => (typeof item?.msg === 'string' ? item.msg : ''))
+      .filter(Boolean)
+    if (messages.length) return messages.join(' ')
+  }
+  return `Request failed: ${status}`
+}
+
+async function request(path, options = {}, { notifyUnauthorized = true } = {}) {
+  const headers = new Headers(options.headers)
+  if (options.body != null && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  let res
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+      credentials: 'include',
+      cache: 'no-store',
+    })
+  } catch (cause) {
+    const error = new Error('Could not reach the server. Check your connection and try again.')
+    error.cause = cause
     throw error
   }
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    const error = new Error(detailMessage(body.detail, res.status))
+    error.status = res.status
+
+    if (res.status === 401 && notifyUnauthorized && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+    }
+    throw error
+  }
+
   if (res.status === 204) return null
   return res.json()
 }
 
-// btoa alone throws on anything outside Latin-1, so a password with a Hindi or
-// Telugu character could never be sent. Encoding to UTF-8 bytes first avoids that.
-const basicAuth = ({ username, password }) => {
-  const bytes = new TextEncoder().encode(`${username}:${password}`)
-  return `Basic ${btoa(String.fromCharCode(...bytes))}`
-}
-
 export const login = (username, password) =>
-  request('/login', { method: 'POST', body: JSON.stringify({ username, password }) })
+  request(
+    '/login',
+    { method: 'POST', body: JSON.stringify({ username, password }) },
+    { notifyUnauthorized: false },
+  )
+
+export const register = ({ username, email, phone, password }) =>
+  request(
+    '/register',
+    { method: 'POST', body: JSON.stringify({ username, email, phone, password }) },
+    { notifyUnauthorized: false },
+  )
+
+export const fetchCurrentUser = () => request('/me', {}, { notifyUnauthorized: false })
+
+export const logout = () =>
+  request('/logout', { method: 'POST' }, { notifyUnauthorized: false })
 
 export const fetchAgents = () => request('/agents')
 
@@ -57,13 +98,8 @@ export const startOutboundCall = (agentId, phoneNumber) =>
 
 export const recordingUrl = (callId) => `${API_URL}/calls/${callId}/recording`
 
-// The credentials go with the request itself — the backend re-checks them every
-// time, so a hidden button is never the only thing standing in the way.
-export const deleteCall = (callId, credentials) =>
-  request(`/calls/${callId}`, {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json', Authorization: basicAuth(credentials) },
-  })
+export const deleteCall = (callId) =>
+  request(`/calls/${callId}`, { method: 'DELETE' })
 
 export const fetchUsage = () => request('/usage')
 
