@@ -64,6 +64,11 @@ export const register = ({ username, email, phone, password }) =>
 
 export const fetchCurrentUser = () => request('/me', {}, { notifyUnauthorized: false })
 
+export const fetchAuthProviders = () =>
+  request('/auth/providers', {}, { notifyUnauthorized: false })
+
+export const googleSignInUrl = () => `${API_URL}/auth/google/start`
+
 export const logout = () =>
   request('/logout', { method: 'POST' }, { notifyUnauthorized: false })
 

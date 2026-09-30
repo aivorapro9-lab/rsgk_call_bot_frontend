@@ -27,7 +27,19 @@ export default function App() {
 
     fetchCurrentUser()
       .then((principal) => {
-        if (!cancelled) setAuth(principal)
+        if (!cancelled) {
+          setAuth(principal)
+          const parameters = new URLSearchParams(window.location.search)
+          if (parameters.has('auth_success')) {
+            parameters.delete('auth_success')
+            const query = parameters.toString()
+            window.history.replaceState(
+              {},
+              '',
+              `${window.location.pathname}${query ? `?${query}` : ''}`,
+            )
+          }
+        }
       })
       .catch((error) => {
         if (cancelled) return

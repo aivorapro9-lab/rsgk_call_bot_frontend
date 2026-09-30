@@ -1,7 +1,23 @@
 import { useEffect, useState } from 'react'
-import { login, register } from '../api'
+import {
+  fetchAuthProviders,
+  googleSignInUrl,
+  login,
+  register,
+} from '../api'
 
 const USERNAME_PATTERN = '[A-Za-z0-9][A-Za-z0-9._-]{2,63}'
+const GOOGLE_AUTH_ERRORS = {
+  google_access_denied: 'Google sign-in was cancelled. No permissions were saved.',
+  google_email_conflict: 'An account already uses this email. Sign in with your existing username and password.',
+  google_state_expired: 'The Google sign-in request expired. Please try again.',
+  google_state_invalid: 'The Google sign-in request could not be verified. Please try again.',
+  google_code_missing: 'Google did not return a sign-in code. Please try again.',
+  google_verification_failed: 'Google sign-in could not be verified. Please try again.',
+  calendar_permission_missing: 'Calendar permission is required to continue with Google. Please try again and approve both Calendar permissions.',
+  account_disabled: 'This account has been disabled. Contact an administrator.',
+  google_failed: 'Google sign-in was not completed. Please try again.',
+}
 
 export default function LoginPage({ onAuthenticated, initialMessage = '' }) {
   const [mode, setMode] = useState('login')
@@ -12,8 +28,33 @@ export default function LoginPage({ onAuthenticated, initialMessage = '' }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(initialMessage)
   const [submitting, setSubmitting] = useState(false)
+  const [googleEnabled, setGoogleEnabled] = useState(false)
+  const [googleSubmitting, setGoogleSubmitting] = useState(false)
 
-  useEffect(() => setNotice(initialMessage), [initialMessage])
+  useEffect(() => {
+    const parameters = new URLSearchParams(window.location.search)
+    const authError = parameters.get('auth_error')
+    if (authError) {
+      setError(GOOGLE_AUTH_ERRORS[authError] || 'Google sign-in failed. Please try again.')
+      parameters.delete('auth_error')
+      const query = parameters.toString()
+      window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
+    } else {
+      setNotice(initialMessage)
+    }
+  }, [initialMessage])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchAuthProviders()
+      .then((providers) => {
+        if (!cancelled) setGoogleEnabled(providers?.google?.enabled === true)
+      })
+      .catch(() => {
+        if (!cancelled) setGoogleEnabled(false)
+      })
+    return () => { cancelled = true }
+  }, [])
 
   const changeMode = (nextMode) => {
     if (submitting || nextMode === mode) return
@@ -61,6 +102,14 @@ export default function LoginPage({ onAuthenticated, initialMessage = '' }) {
 
   const registering = mode === 'register'
 
+  const beginGoogleSignIn = () => {
+    if (submitting || googleSubmitting) return
+    setError('')
+    setNotice('')
+    setGoogleSubmitting(true)
+    window.location.assign(googleSignInUrl())
+  }
+
   return (
     <main className="login-screen">
       <section className="login-card" aria-labelledby="auth-title">
@@ -94,6 +143,21 @@ export default function LoginPage({ onAuthenticated, initialMessage = '' }) {
             Register
           </button>
         </div>
+
+        {googleEnabled && (
+          <>
+            <button
+              type="button"
+              className="google-signin"
+              onClick={beginGoogleSignIn}
+              disabled={submitting || googleSubmitting}
+            >
+              <span className="google-mark" aria-hidden="true">G</span>
+              {googleSubmitting ? 'Opening Google…' : 'Continue with Google'}
+            </button>
+            <div className="auth-divider" aria-hidden="true"><span>or</span></div>
+          </>
+        )}
 
         <form className="auth-form" onSubmit={submit}>
           <div className="auth-feedback" aria-live="polite">
