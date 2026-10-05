@@ -14,7 +14,6 @@ const GOOGLE_AUTH_ERRORS = {
   google_state_invalid: 'The Google sign-in request could not be verified. Please try again.',
   google_code_missing: 'Google did not return a sign-in code. Please try again.',
   google_verification_failed: 'Google sign-in could not be verified. Please try again.',
-  calendar_permission_missing: 'Calendar permission is required to continue with Google. Please try again and approve both Calendar permissions.',
   account_disabled: 'This account has been disabled. Contact an administrator.',
   google_failed: 'Google sign-in was not completed. Please try again.',
 }
