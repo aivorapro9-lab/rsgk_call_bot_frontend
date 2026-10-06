@@ -69,6 +69,24 @@ export const fetchAuthProviders = () =>
 
 export const googleSignInUrl = () => `${API_URL}/auth/google/start`
 
+export const startGoogleCalendarConnection = () =>
+  request('/auth/google/calendar/start', { method: 'POST' })
+
+export const fetchGoogleCalendarStatus = () =>
+  request('/calendar/google/status')
+
+export const fetchGoogleCalendars = () =>
+  request('/calendar/google/calendars')
+
+export const selectGoogleCalendar = (calendarId) =>
+  request('/calendar/google/select', {
+    method: 'POST',
+    body: JSON.stringify({ calendar_id: calendarId }),
+  })
+
+export const disconnectGoogleCalendar = () =>
+  request('/calendar/google/disconnect', { method: 'POST' })
+
 export const logout = () =>
   request('/logout', { method: 'POST' }, { notifyUnauthorized: false })
 
@@ -88,6 +106,12 @@ export const deleteAgent = (id) =>
 
 export const setAgentActive = (id, active) =>
   request(`/agents/${id}/active`, { method: 'PATCH', body: JSON.stringify({ active }) })
+
+export const setAgentCalendarEnabled = (id, enabled) =>
+  request(`/agents/${id}/calendar`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled }),
+  })
 
 export const fetchCalls = (agentId) =>
   request(`/calls${agentId ? `?agent_id=${agentId}` : ''}`)

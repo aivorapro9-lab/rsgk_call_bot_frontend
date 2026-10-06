@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import {
-  createAgent, deleteAgent, fetchAgents, fetchAvailableDids, setAgentActive, updateAgent,
+  createAgent, deleteAgent, disconnectGoogleCalendar, fetchAgents, fetchAvailableDids,
+  fetchGoogleCalendars, fetchGoogleCalendarStatus, selectGoogleCalendar,
+  setAgentActive, setAgentCalendarEnabled, startGoogleCalendarConnection, updateAgent,
 } from '../api'
 import CopyableCode from '../components/CopyableCode'
 
@@ -22,11 +24,22 @@ const languageLabel = (value) =>
 const voiceLabel = (value) =>
   VOICES.find((v) => v.value === value)?.label || value
 
+const CALENDAR_MESSAGES = {
+  google_access_denied: 'Google Calendar connection was cancelled. No permissions were saved.',
+  google_account_already_connected: 'That Google account is already connected to another account.',
+  google_calendar_unavailable: 'Google Calendar is temporarily unavailable. Please try again.',
+  google_code_missing: 'Google did not return an authorization code. Please try again.',
+  google_failed: 'Google Calendar connection was not completed. Please try again.',
+  google_offline_access_missing: 'Google did not grant offline access. Please reconnect and approve access.',
+  google_session_expired: 'Your dashboard session expired during connection. Sign in and try again.',
+  google_verification_failed: 'Google Calendar authorization could not be verified. Please try again.',
+}
+
 // Every field the agent API accepts has to be present here and in openEdit below.
 // PUT /agents/{id} rewrites the whole row and fills anything the body omits with
 // its default, so a key missing from the form is silently cleared on every save.
 const emptyForm = {
-  name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN', voice: 'shubh',
+  name: '', clinic_name: '', system_prompt: '', greeting: '', did: '', language: 'en-IN', voice: 'shubh',
   active: true, analysis_fields: [], webhook_enabled: false, webhook_url: '',
   voicemail_detection_enabled: true, voicemail_message: '',
   notify_phone: '',
@@ -40,12 +53,142 @@ export default function AgentsPage() {
   const [form, setForm] = useState(emptyForm)
   const [editingCode, setEditingCode] = useState(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [calendarStatus, setCalendarStatus] = useState(null)
+  const [calendars, setCalendars] = useState([])
+  const [selectedCalendarId, setSelectedCalendarId] = useState('')
+  const [showCalendarPicker, setShowCalendarPicker] = useState(false)
+  const [calendarBusy, setCalendarBusy] = useState(false)
+  const [calendarAgentBusy, setCalendarAgentBusy] = useState(null)
 
   const load = () => {
     fetchAgents().then(setAgents).catch((e) => setError(e.message))
   }
 
-  useEffect(load, [])
+  const loadCalendarStatus = async () => {
+    try {
+      const nextStatus = await fetchGoogleCalendarStatus()
+      setCalendarStatus(nextStatus)
+      setSelectedCalendarId(nextStatus.calendar_id || '')
+      if (nextStatus.status === 'awaiting_calendar') {
+        const choices = await fetchGoogleCalendars()
+        setCalendars(choices)
+        setSelectedCalendarId((current) => current || choices.find((c) => c.primary)?.id || choices[0]?.id || '')
+        setShowCalendarPicker(true)
+      }
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  useEffect(() => {
+    load()
+    loadCalendarStatus()
+
+    const parameters = new URLSearchParams(window.location.search)
+    const calendarSuccess = parameters.get('calendar_success')
+    const calendarError = parameters.get('calendar_error')
+    if (calendarSuccess) {
+      setNotice(
+        calendarSuccess === 'connected'
+          ? 'Google Calendar was reconnected successfully.'
+          : 'Google Calendar was authorized. Choose the calendar to use.',
+      )
+    }
+    if (calendarError) {
+      setError(CALENDAR_MESSAGES[calendarError] || 'Google Calendar connection failed. Please try again.')
+    }
+    if (calendarSuccess || calendarError) {
+      parameters.delete('calendar_success')
+      parameters.delete('calendar_error')
+      const query = parameters.toString()
+      window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`)
+    }
+  }, [])
+
+  const connectCalendar = async () => {
+    setError('')
+    setNotice('')
+    setCalendarBusy(true)
+    try {
+      const result = await startGoogleCalendarConnection()
+      const target = new URL(result.authorization_url)
+      if (target.protocol !== 'https:' || target.hostname !== 'accounts.google.com') {
+        throw new Error('The server returned an invalid Google authorization address.')
+      }
+      window.location.assign(target.toString())
+    } catch (e) {
+      setError(e.message)
+      setCalendarBusy(false)
+    }
+  }
+
+  const openCalendarPicker = async () => {
+    setError('')
+    setCalendarBusy(true)
+    try {
+      const choices = await fetchGoogleCalendars()
+      setCalendars(choices)
+      setSelectedCalendarId((current) => current || choices.find((c) => c.primary)?.id || choices[0]?.id || '')
+      setShowCalendarPicker(true)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setCalendarBusy(false)
+    }
+  }
+
+  const saveCalendarSelection = async () => {
+    if (!selectedCalendarId) return
+    setError('')
+    setNotice('')
+    setCalendarBusy(true)
+    try {
+      const nextStatus = await selectGoogleCalendar(selectedCalendarId)
+      setCalendarStatus(nextStatus)
+      setShowCalendarPicker(false)
+      setNotice(`Appointments will use ${nextStatus.calendar_name}.`)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setCalendarBusy(false)
+    }
+  }
+
+  const disconnectCalendar = async () => {
+    if (!confirm('Disconnect Google Calendar? Existing events will remain, but future appointments will not sync.')) return
+    setError('')
+    setNotice('')
+    setCalendarBusy(true)
+    try {
+      await disconnectGoogleCalendar()
+      await loadCalendarStatus()
+      setCalendars([])
+      setShowCalendarPicker(false)
+      setNotice('Google Calendar was disconnected. Existing events were not removed.')
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setCalendarBusy(false)
+    }
+  }
+
+  const toggleAgentCalendar = async (agent) => {
+    if (calendarAgentBusy != null) return
+    const enabled = !agent.calendar_connection_id
+    setError('')
+    setNotice('')
+    setCalendarAgentBusy(agent.id)
+    try {
+      const updated = await setAgentCalendarEnabled(agent.id, enabled)
+      setAgents((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+      setNotice(enabled ? `Calendar enabled for ${agent.name}.` : `Calendar disabled for ${agent.name}.`)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setCalendarAgentBusy(null)
+    }
+  }
 
   const openCreate = () => {
     setEditingId(null)
@@ -60,6 +203,7 @@ export default function AgentsPage() {
     setEditingCode(agent.agent_code)
     setForm({
       name: agent.name,
+      clinic_name: agent.clinic_name || agent.name,
       system_prompt: agent.system_prompt,
       greeting: agent.greeting,
       did: agent.did,
@@ -133,15 +277,125 @@ export default function AgentsPage() {
         <button onClick={openCreate}>Create agent</button>
       </div>
       {error && <p className="error">{error}</p>}
+      {notice && <p className="notice">{notice}</p>}
+
+      <section className="calendar-card" aria-labelledby="calendar-heading">
+        <div className="calendar-card-header">
+          <div>
+            <h2 id="calendar-heading">Google Calendar</h2>
+            <p>
+              Connect the doctor&apos;s account, choose a calendar, then assign it to
+              any agents that book appointments.
+            </p>
+          </div>
+          {calendarStatus?.connected && (
+            <span className="pill pill-live">Connected</span>
+          )}
+          {calendarStatus?.needs_reauthorization && (
+            <span className="pill pill-fail">Reconnect required</span>
+          )}
+        </div>
+
+        {calendarStatus == null && (
+          <p className="calendar-muted">Checking Calendar connection…</p>
+        )}
+
+        {calendarStatus != null && !calendarStatus.can_manage && (
+          <p className="calendar-muted">
+            Calendar connections are managed from individual doctor accounts.
+          </p>
+        )}
+
+        {calendarStatus?.can_manage && !calendarStatus.authorized && !calendarStatus.connected && (
+          <div className="calendar-row">
+            <div>
+              <strong>
+                {calendarStatus.needs_reauthorization
+                  ? 'Google permission has expired'
+                  : 'No Google Calendar connected'}
+              </strong>
+              <span>
+                {calendarStatus.needs_reauthorization
+                  ? 'Reconnect to resume access. Agent assignments will be preserved.'
+                  : 'Existing bookings continue to work even when Calendar is not connected.'}
+              </span>
+            </div>
+            <button className="primary" type="button" disabled={calendarBusy} onClick={connectCalendar}>
+              {calendarBusy ? 'Opening Google…' : calendarStatus.needs_reauthorization ? 'Reconnect' : 'Connect Google Calendar'}
+            </button>
+          </div>
+        )}
+
+        {calendarStatus?.authorized && (
+          <>
+            <div className="calendar-row">
+              <div>
+                <strong>{calendarStatus.email}</strong>
+                <span>
+                  {calendarStatus.connected
+                    ? `${calendarStatus.calendar_name}${calendarStatus.calendar_time_zone ? ` · ${calendarStatus.calendar_time_zone}` : ''}`
+                    : 'Authorization complete. Select a writable calendar.'}
+                </span>
+              </div>
+              <div className="calendar-actions">
+                {calendarStatus.connected && (
+                  <button type="button" disabled={calendarBusy} onClick={openCalendarPicker}>
+                    Change calendar
+                  </button>
+                )}
+                <button type="button" disabled={calendarBusy} onClick={connectCalendar}>
+                  Reconnect account
+                </button>
+                <button className="danger" type="button" disabled={calendarBusy} onClick={disconnectCalendar}>
+                  Disconnect
+                </button>
+              </div>
+            </div>
+
+            {showCalendarPicker && (
+              <div className="calendar-picker">
+                <label htmlFor="google-calendar-select">Calendar used for appointments</label>
+                <div>
+                  <select
+                    id="google-calendar-select"
+                    value={selectedCalendarId}
+                    disabled={calendarBusy || calendars.length === 0}
+                    onChange={(e) => setSelectedCalendarId(e.target.value)}
+                  >
+                    {calendars.map((calendar) => (
+                      <option key={calendar.id} value={calendar.id}>
+                        {calendar.name}{calendar.primary ? ' (Primary)' : ''}
+                        {calendar.time_zone ? ` — ${calendar.time_zone}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    className="primary"
+                    type="button"
+                    disabled={calendarBusy || !selectedCalendarId}
+                    onClick={saveCalendarSelection}
+                  >
+                    {calendarBusy ? 'Saving…' : 'Use this calendar'}
+                  </button>
+                </div>
+                {calendars.length === 0 && (
+                  <span>No writable calendars were found in this Google account.</span>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
 
       <div className="table-scroll">
       <table className="agents-table">
         <colgroup>
-          <col style={{ width: '30%' }} />
-          <col style={{ width: '17%' }} />
-          <col style={{ width: '13%' }} />
+          <col style={{ width: '25%' }} />
+          <col style={{ width: '16%' }} />
+          <col style={{ width: '11%' }} />
+          <col style={{ width: '9%' }} />
           <col style={{ width: '10%' }} />
-          <col style={{ width: '12%' }} />
+          <col style={{ width: '14%' }} />
           <col />
         </colgroup>
         <thead>
@@ -151,6 +405,7 @@ export default function AgentsPage() {
             <th>Language</th>
             <th>Voice</th>
             <th>Status</th>
+            <th>Calendar</th>
             <th className="col-actions">Actions</th>
           </tr>
         </thead>
@@ -171,6 +426,22 @@ export default function AgentsPage() {
                   {a.active ? 'Live' : 'Disabled'}
                 </span>
               </td>
+              <td>
+                <div className="calendar-agent-cell">
+                  <span className={`pill ${a.calendar_connection_id ? (calendarStatus?.connected ? 'pill-live' : 'pill-fail') : 'pill-off'}`}>
+                    {a.calendar_connection_id
+                      ? calendarStatus?.connected ? 'Assigned' : 'Paused'
+                      : 'Not assigned'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={calendarAgentBusy != null || !calendarStatus?.can_manage || (!a.calendar_connection_id && !calendarStatus?.connected)}
+                    onClick={() => toggleAgentCalendar(a)}
+                  >
+                    {calendarAgentBusy === a.id ? 'Saving…' : a.calendar_connection_id ? 'Unassign' : 'Assign'}
+                  </button>
+                </div>
+              </td>
               <td className="col-actions">
                 <button onClick={() => toggleActive(a)}>{a.active ? 'Disable' : 'Enable'}</button>
                 <button onClick={() => openEdit(a)}>Edit</button>
@@ -180,7 +451,7 @@ export default function AgentsPage() {
           ))}
           {agents.length === 0 && (
             <tr>
-              <td colSpan={6} className="empty-cell">
+              <td colSpan={7} className="empty-cell">
                 No agents yet — create one to link a phone number.
               </td>
             </tr>
@@ -203,6 +474,20 @@ export default function AgentsPage() {
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </label>
+
+            <label>
+              Clinic / Hospital Name
+              <span className="field-hint">
+                Used in patient WhatsApp messages sent by this agent.
+              </span>
+              <input
+                required
+                maxLength={200}
+                placeholder="Akshaya Dental Clinic"
+                value={form.clinic_name}
+                onChange={(e) => setForm({ ...form, clinic_name: e.target.value })}
               />
             </label>
 
