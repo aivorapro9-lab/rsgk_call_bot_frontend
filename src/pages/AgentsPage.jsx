@@ -29,6 +29,7 @@ const CALENDAR_MESSAGES = {
   google_account_already_connected: 'That Google account is already connected to another account.',
   google_calendar_unavailable: 'Google Calendar is temporarily unavailable. Please try again.',
   google_code_missing: 'Google did not return an authorization code. Please try again.',
+  calendar_permission_missing: 'All requested Google Calendar permissions are required. Please reconnect and approve each permission.',
   google_failed: 'Google Calendar connection was not completed. Please try again.',
   google_offline_access_missing: 'Google did not grant offline access. Please reconnect and approve access.',
   google_session_expired: 'Your dashboard session expired during connection. Sign in and try again.',

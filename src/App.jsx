@@ -31,12 +31,14 @@ export default function App() {
           setAuth(principal)
           const parameters = new URLSearchParams(window.location.search)
           if (parameters.has('auth_success')) {
+            const needsCalendarSelection =
+              parameters.get('calendar_success') === 'authorized'
             parameters.delete('auth_success')
             const query = parameters.toString()
             window.history.replaceState(
               {},
               '',
-              `${window.location.pathname}${query ? `?${query}` : ''}`,
+              `${needsCalendarSelection ? '/agents' : window.location.pathname}${query ? `?${query}` : ''}`,
             )
           }
         }

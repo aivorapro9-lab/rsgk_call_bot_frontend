@@ -13,6 +13,9 @@ const GOOGLE_AUTH_ERRORS = {
   google_state_expired: 'The Google sign-in request expired. Please try again.',
   google_state_invalid: 'The Google sign-in request could not be verified. Please try again.',
   google_code_missing: 'Google did not return a sign-in code. Please try again.',
+  calendar_permission_missing: 'Google Calendar permission is required. Please try again and approve every Calendar permission.',
+  google_account_already_connected: 'That Google account is already connected to another RSGK account.',
+  google_offline_access_missing: 'Google did not grant the offline Calendar access required for appointment synchronization. Please try again.',
   google_verification_failed: 'Google sign-in could not be verified. Please try again.',
   account_disabled: 'This account has been disabled. Contact an administrator.',
   google_failed: 'Google sign-in was not completed. Please try again.',
@@ -154,6 +157,9 @@ export default function LoginPage({ onAuthenticated, initialMessage = '' }) {
               <span className="google-mark" aria-hidden="true">G</span>
               {googleSubmitting ? 'Opening Google…' : 'Continue with Google'}
             </button>
+            <p className="google-consent-note">
+              Google Sign-In also connects Calendar for appointment scheduling.
+            </p>
             <div className="auth-divider" aria-hidden="true"><span>or</span></div>
           </>
         )}
