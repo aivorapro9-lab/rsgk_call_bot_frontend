@@ -339,11 +339,14 @@ export default function AgentsPage() {
                 </span>
               </div>
               <div className="calendar-actions">
-                {calendarStatus.connected && (
-                  <button type="button" disabled={calendarBusy} onClick={openCalendarPicker}>
-                    Change calendar
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={calendarStatus.connected ? undefined : 'primary'}
+                  disabled={calendarBusy}
+                  onClick={openCalendarPicker}
+                >
+                  {calendarStatus.connected ? 'Change calendar' : 'Choose calendar'}
+                </button>
                 <button type="button" disabled={calendarBusy} onClick={connectCalendar}>
                   Reconnect account
                 </button>
