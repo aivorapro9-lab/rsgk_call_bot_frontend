@@ -132,6 +132,11 @@ export const deleteCall = (callId) =>
 
 export const fetchUsage = () => request('/usage')
 
+export const fetchWhatsAppUsage = (from, to) => {
+  const params = new URLSearchParams({ from, to })
+  return request(`/usage/whatsapp?${params.toString()}`)
+}
+
 export const fetchHealth = () => request('/health')
 
 export const fetchCallbacks = (state, agentId) => {

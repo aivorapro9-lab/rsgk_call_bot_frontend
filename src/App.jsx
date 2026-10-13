@@ -114,7 +114,7 @@ export default function App() {
             <Route path="/agents" element={<AgentsPage />} />
             <Route path="/calls" element={<CallsPage auth={auth} />} />
             <Route path="/callbacks" element={<CallbacksPage />} />
-            <Route path="/usage" element={<UsagePage />} />
+            <Route path="/usage" element={<UsagePage auth={auth} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
